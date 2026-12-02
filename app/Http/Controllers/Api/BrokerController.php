@@ -90,7 +90,7 @@ class BrokerController extends Controller
         ]);
 
         $userExistsResponse = $spService->spGetCheckBrokerUser($payload['email'], $payload['password']);
-        $userExists = $userExistsResponse[0]['UserExists'] ?? 0;
+        $userExists = $userExistsResponse[0]->UserExists ?? 0;
         if (!$userExists) {
             return response()->json([], Response::HTTP_UNAUTHORIZED);
         }
