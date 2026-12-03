@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\SpService\SpServiceInterface;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 class BrokerController extends Controller
 {
@@ -55,6 +57,7 @@ class BrokerController extends Controller
     public function index(SpServiceInterface $spService, Request $request)
     {
         $payload = $request->validate(['email' => 'required|email']);
+        abort_unless(strcasecmp($payload['email'], $request->user()->email) === 0, Response::HTTP_FORBIDDEN);
 
         return response()->json($spService->spGetBrokerListing($payload['email']));
     }
@@ -78,14 +81,18 @@ class BrokerController extends Controller
      *         description="Success",
      *         @OA\JsonContent(
      *             type="object",
+     *             @OA\Property(property="token", type="string"),
+     *             @OA\Property(property="token_type", type="string", example="Bearer"),
+     *             @OA\Property(property="expires_at", type="string", format="date-time")
      *         )
-     *     )
+     *     ),
+     *     @OA\Response(response=401, description="Invalid credentials")
      * )
      */
     public function checkUser(SpServiceInterface $spService, Request $request)
     {
         $payload = $request->validate([
-            'email' => 'required|email',
+            'email' => 'required',
             'password' => 'required',
         ]);
 
@@ -95,8 +102,20 @@ class BrokerController extends Controller
             return response()->json([], Response::HTTP_UNAUTHORIZED);
         }
 
-        return response()->json([
+        // Brokers are verified by the stored procedure; the local record only owns the tokens.
+        $email = Str::lower($payload['email']);
+        $user = User::firstOrCreate(
+            ['email' => $email],
+            ['name' => $email, 'password' => Str::random(40)]
+        );
 
+        $user->tokens()->where('expires_at', '<', now())->delete();
+        $expiresAt = now()->addHours(8);
+
+        return response()->json([
+            'token' => $user->createToken('broker', ['*'], $expiresAt)->plainTextToken,
+            'token_type' => 'Bearer',
+            'expires_at' => $expiresAt->toIso8601String(),
         ]);
     }
 }

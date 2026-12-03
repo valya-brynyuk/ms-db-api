@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\SpService\SpServiceInterface;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class TransactionController extends Controller
 {
@@ -57,6 +58,7 @@ class TransactionController extends Controller
     public function clientTransactionDetails(SpServiceInterface $spService, Request $request)
     {
         $payload = $request->validate(['email' => 'required|email']);
+        abort_unless(strcasecmp($payload['email'], $request->user()->email) === 0, Response::HTTP_FORBIDDEN);
 
         return response()->json($spService->spGetClientTransactionDetailsbyEmail($payload['email']));
     }

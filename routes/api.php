@@ -13,18 +13,18 @@ Route::get('/user', function (Request $request) {
 
 Route::name('v1.')->prefix('v1')->group(function () {
     Route::name('broker.')->prefix('broker')->group(function () {
-        Route::get('/', [BrokerController::class, 'index'])->name('index');
-        Route::post('/check-user', [BrokerController::class, 'checkUser'])->name('checkUser');
+        Route::get('/', [BrokerController::class, 'index'])->middleware('auth:sanctum')->name('index');
+        Route::post('/check-user', [BrokerController::class, 'checkUser'])->middleware('throttle:10,1')->name('checkUser');
     });
 
-    Route::name('matter.')->prefix('matter')->group(function () {
+    Route::name('matter.')->prefix('matter')->middleware('auth:sanctum')->group(function () {
         Route::get('/{matterId}', [MatterController::class, 'matterDetails'])->name('details');
         Route::get('/{matterId}/single', [MatterController::class, 'singleDetails'])->name('singleDetails');
         Route::get('/{matterId}/history', [MatterController::class, 'matterHistory'])->name('history');
         Route::get('/{matterId}/milestone-dates', [MatterController::class, 'milestoneDates'])->name('milestoneDates');
     });
 
-    Route::name('transaction.')->prefix('transaction')->group(function () {
+    Route::name('transaction.')->prefix('transaction')->middleware('auth:sanctum')->group(function () {
         Route::get('/details', [TransactionController::class, 'clientTransactionDetails'])->name('details');
     });
 });
