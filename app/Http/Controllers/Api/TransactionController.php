@@ -58,7 +58,7 @@ class TransactionController extends Controller
     public function clientTransactionDetails(SpServiceInterface $spService, Request $request)
     {
         $payload = $request->validate(['email' => 'required|email']);
-        abort_unless(strcasecmp($payload['email'], $request->user()->email) === 0, Response::HTTP_FORBIDDEN);
+        abort_unless(strcasecmp($payload['email'], $request->attributes->get('broker_email')) === 0, Response::HTTP_FORBIDDEN);
 
         return response()->json($spService->spGetClientTransactionDetailsbyEmail($payload['email']));
     }

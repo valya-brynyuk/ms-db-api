@@ -1,11 +1,9 @@
 <?php
 
 use App\Services\SpService\SpServiceInterface;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    config(['jwt.secret' => str_repeat('t', 64)]);
     $this->sp = Mockery::mock(SpServiceInterface::class);
     $this->app->instance(SpServiceInterface::class, $this->sp);
 });
@@ -18,9 +16,7 @@ function loginAs($test, int $exists = 1)
 }
 
 it('rejects wrong credentials without issuing a token', function () {
-    loginAs($this, 0)->assertUnauthorized();
-
-    $this->assertDatabaseCount('personal_access_tokens', 0);
+    loginAs($this, 0)->assertUnauthorized()->assertJsonMissingPath('token');
 });
 
 it('protects data routes', function (string $url) {
@@ -48,4 +44,10 @@ it('rejects an expired token', function () {
     $this->travel(9)->hours();
 
     $this->withToken($token)->getJson('/api/v1/broker?email=broker@example.com')->assertUnauthorized();
+});
+
+it('rejects a tampered token', function () {
+    $token = loginAs($this)->json('token');
+
+    $this->withToken($token.'x')->getJson('/api/v1/matter/1')->assertUnauthorized();
 });

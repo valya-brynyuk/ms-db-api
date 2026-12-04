@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use App\Services\SpService\SpServiceInterface;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
+use Tymon\JWTAuth\Facades\JWTAuth;
+use Tymon\JWTAuth\Facades\JWTFactory;
 
 class BrokerController extends Controller
 {
@@ -57,7 +58,7 @@ class BrokerController extends Controller
     public function index(SpServiceInterface $spService, Request $request)
     {
         $payload = $request->validate(['email' => 'required|email']);
-        abort_unless(strcasecmp($payload['email'], $request->user()->email) === 0, Response::HTTP_FORBIDDEN);
+        abort_unless(strcasecmp($payload['email'], $request->attributes->get('broker_email')) === 0, Response::HTTP_FORBIDDEN);
 
         return response()->json($spService->spGetBrokerListing($payload['email']));
     }
@@ -102,18 +103,15 @@ class BrokerController extends Controller
             return response()->json([], Response::HTTP_UNAUTHORIZED);
         }
 
-        // Brokers are verified by the stored procedure; the local record only owns the tokens.
-        $email = Str::lower($payload['email']);
-        $user = User::firstOrCreate(
-            ['email' => $email],
-            ['name' => $email, 'password' => Str::random(40)]
-        );
-
-        $user->tokens()->where('expires_at', '<', now())->delete();
+        // Brokers are verified by the stored procedure; the token is stateless, nothing is stored.
         $expiresAt = now()->addHours(8);
+        $claims = JWTFactory::customClaims([
+            'sub' => Str::lower($payload['email']),
+            'exp' => $expiresAt->timestamp,
+        ])->make();
 
         return response()->json([
-            'token' => $user->createToken('broker', ['*'], $expiresAt)->plainTextToken,
+            'token' => JWTAuth::encode($claims)->get(),
             'token_type' => 'Bearer',
             'expires_at' => $expiresAt->toIso8601String(),
         ]);
